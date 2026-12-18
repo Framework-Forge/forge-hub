@@ -1,0 +1,38 @@
+name: Publicar Forge Hub 1.1.28
+on:
+  push:
+    branches: [release/1.1.28]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.repository == 'Framework-Forge/forge-hub'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify archives match the binaries on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = aecf97082c69ace807e0fb09981b62c91b87bc05
+          echo '7fa61d15fb319b78dc42641f44ce9afb4558624b7f580885c0be9580fa239062  ForgeHub-1.1.28-Portable.zip' | sha256sum -c -
+          echo 'ce98e957dc4a817bcddb8238b1890d2e5d13b64057f9350ba1fdbf56b132cfbe  Forge.Project_1.1.28_x64-setup.zip' | sha256sum -c -
+          test "$(unzip -Z1 ForgeHub-1.1.28-Portable.zip)" = Forge-Project-Portable-1.1.28.exe
+          test "$(unzip -Z1 Forge.Project_1.1.28_x64-setup.zip)" = Forge-Project-Setup-1.1.28.exe
+          unzip -p ForgeHub-1.1.28-Portable.zip | cmp - Forge-Project-Portable-1.1.28.exe
+          unzip -p Forge.Project_1.1.28_x64-setup.zip | cmp - Forge-Project-Setup-1.1.28.exe
+      - name: Publish stable Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = 1.1.27
+          gh release create 1.1.28 ForgeHub-1.1.28-Portable.zip Forge.Project_1.1.28_x64-setup.zip \
+            --target aecf97082c69ace807e0fb09981b62c91b87bc05 --latest --title 'forge-hub 1.1.28' \
+            --notes 'Forge Project Hub 1.1.28 para Windows x64. Abra a aba Forgie e clique em **Convidar Forgie** para adicionar o bot ao Discord. Os botões de ajuda explicam as permissões, o que fica público e como configurar o servidor. O campo Cfx.re aceita o link completo de conexão ou da página da cidade no FiveM. Nunca use a chave de licença nesse campo.
+
+          Escolha **Portable** para usar sem instalação ou **Setup** para instalar. Extraia o ZIP e execute o arquivo. Para atualizar pelo Hub, pare o servidor gerenciado e aguarde o término das instalações e dos backups.'
