@@ -1,0 +1,38 @@
+name: Publicar Forge Hub 1.1.27
+on:
+  push:
+    branches: [release/1.1.27]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.repository == 'Framework-Forge/forge-hub'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify archives match the binaries on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = 629559bfedb80da746e43596dc3c98ce61a568d3
+          echo '936b3a16455a82575e25d8bfd87c0f7aa48ae5bc4f30ed6baf158b4f0153842e  ForgeHub-1.1.27-Portable.zip' | sha256sum -c -
+          echo 'bfbc4e53b5dada18ab94db0cafc9c9b534cf632151226c2cc7e45965a7a2f0b7  Forge.Project_1.1.27_x64-setup.zip' | sha256sum -c -
+          test "$(unzip -Z1 ForgeHub-1.1.27-Portable.zip)" = Forge-Project-Portable-1.1.27.exe
+          test "$(unzip -Z1 Forge.Project_1.1.27_x64-setup.zip)" = Forge-Project-Setup-1.1.27.exe
+          unzip -p ForgeHub-1.1.27-Portable.zip | cmp - Forge-Project-Portable-1.1.27.exe
+          unzip -p Forge.Project_1.1.27_x64-setup.zip | cmp - Forge-Project-Setup-1.1.27.exe
+      - name: Publish stable Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = 1.1.26
+          gh release create 1.1.27 ForgeHub-1.1.27-Portable.zip Forge.Project_1.1.27_x64-setup.zip \
+            --target 629559bfedb80da746e43596dc3c98ce61a568d3 --latest --title 'forge-hub 1.1.27' \
+            --notes 'Forge Project Hub 1.1.27 para Windows x64. Esta versão integra o Forgie ao Discord, com configuração de whitelist, alertas, manutenção e divulgação opcional de servidores. Inclui assistente técnico, histórico local de sessões, instalação em lote e restauração de backups.
+
+          Escolha **Portable** para usar sem instalação ou **Setup** para instalar. Extraia o ZIP e execute o arquivo. Para atualizar pelo Hub, pare o servidor gerenciado e aguarde o término das instalações e dos backups.'
