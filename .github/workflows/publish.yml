@@ -1,0 +1,43 @@
+name: Publicar Forge Hub 1.1.29
+on:
+  push:
+    branches: [release/1.1.29]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.repository == 'Framework-Forge/forge-hub'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify archives match the binaries on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/main --jq .sha)" = 57e98e57558d1f9d389bda98cec727e69b8fae31
+          echo 'a14ca35a012561d94fc50748495ec7007d8568ab7a213d001a4286119af0ee85  ForgeHub-1.1.29-Portable.zip' | sha256sum -c -
+          echo '3cbad110595a336d8533606c763122d96e96fae2e689c35275216ddc8c847a3e  Forge.Project_1.1.29_x64-setup.zip' | sha256sum -c -
+          test "$(unzip -Z1 ForgeHub-1.1.29-Portable.zip)" = Forge-Project-Portable-1.1.29.exe
+          test "$(unzip -Z1 Forge.Project_1.1.29_x64-setup.zip)" = Forge-Project-Setup-1.1.29.exe
+          unzip -p ForgeHub-1.1.29-Portable.zip | cmp - Forge-Project-Portable-1.1.29.exe
+          unzip -p Forge.Project_1.1.29_x64-setup.zip | cmp - Forge-Project-Setup-1.1.29.exe
+      - name: Publish stable Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = 1.1.28
+          gh release create 1.1.29 ForgeHub-1.1.29-Portable.zip Forge.Project_1.1.29_x64-setup.zip \
+            --target 57e98e57558d1f9d389bda98cec727e69b8fae31 --latest --title 'forge-hub 1.1.29' \
+            --notes 'Forge Project Hub 1.1.29 para Windows x64.
+
+          Na aba **Forgie**, o primeiro salvamento instala o recurso `forgie_hub` e cria um backup do `server.cfg` antes de adicionar a inicialização automática. Ao salvar, a cidade aparece no canal **servidores│servers** da Forge com status, lotação e vagas livres, sem nomes de jogadores. O código Cfx.re acrescenta o botão de entrada pelo FiveM.
+
+          Se a cidade já estiver ligada ao instalar o recurso, execute `refresh` e depois `ensure forgie_hub` no console do FiveM. Quem já instalou o recurso não precisa reinstalar. Para um vínculo antigo sem o recurso, use **Instalar recurso FiveM** na aba Forgie.
+
+          Escolha **Portable** para usar sem instalação ou **Setup** para instalar. Extraia o ZIP e execute o arquivo. Para atualizar pelo Hub, pare o servidor gerenciado e aguarde o término das instalações e dos backups.'
+
